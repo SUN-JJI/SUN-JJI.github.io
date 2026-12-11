@@ -69,42 +69,42 @@ function formatColumn(value: MetricValue, column: LeaderboardColumn) {
   <div class="table-shell">
     <div class="table-scroll">
       <table class="leader-table stable-leader-table">
-    <thead>
-      <tr>
-        <th class="cell-rank">순위</th>
-        <th v-for="column in config.columns" :key="column.key" :class="[`cell-${column.format}`, { active: sortKey === column.key, sortable: isSortable(column), 'cell-team': column.key === 'team', 'cell-official': column.key === 'formula' }]" :aria-sort="sortKey === column.key ? (descending ? 'descending' : 'ascending') : undefined" @click="sort(column)">
-          {{ column.label }} 
-          <span v-if="sortKey === column.key">{{ descending ? '↓' : '↑' }}</span>
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="row in sortedRows" :key="row.submissionId">
-        <td class="cell-rank">{{ row.rank }}</td>
-        <td v-for="column in config.columns" :key="column.key" :class="[`cell-${column.format}`, { 'team-cell': column.key === 'team', 'cell-official': column.key === 'formula' }]">
-          <template v-if="column.key === 'team'">
-            <b class="ml-2!">{{ row.teamName }}</b>
-          </template>
-          <span v-else-if="column.format === 'status'" class="status-pill" :class="String(raw(row, column.key) ?? '').replaceAll(' ', '-')">
-            {{ display(raw(row, column.key), column.format) }}
-          </span>
-          <template v-else>{{ formatColumn(raw(row, column.key), column) }}</template>
-        </td>
-      </tr>
-        <tr v-if="rows.length && config.baseline" class="baseline-row">
-        <td class="cell-rank">참고</td>
-        <td v-for="column in config.columns" :key="column.key" :class="[`cell-${column.format}`, { 'team-cell': column.key === 'team', 'cell-official': column.key === 'formula' }]">
-          <template v-if="column.key === 'team'">
-            <b>기준 정책</b>
-          </template>
-            <template v-else>{{ display(config.baseline[column.key] ?? null, column.format) }}</template>
-          </td>
-        </tr>
-        <tr v-if="rows.length === 0">
-          <td :colspan="config.columns.length + 1">아직 등록된 순위가 없습니다.</td>
-        </tr>
-      </tbody>
-    </table>
+        <thead>
+          <tr>
+            <th class="cell-rank">순위</th>
+            <th v-for="column in config.columns" :key="column.key" :class="[`cell-${column.format}`, { active: sortKey === column.key, sortable: isSortable(column), 'cell-team': column.key === 'team', 'cell-official': column.key === 'formula' }]" :aria-sort="sortKey === column.key ? (descending ? 'descending' : 'ascending') : undefined" @click="sort(column)">
+              {{ column.label }} 
+              <span v-if="sortKey === column.key">{{ descending ? '↓' : '↑' }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in sortedRows" :key="row.submissionId">
+            <td class="cell-rank">{{ row.rank }}</td>
+            <td v-for="column in config.columns" :key="column.key" :class="[`cell-${column.format}`, { 'team-cell': column.key === 'team', 'cell-official': column.key === 'formula' }]">
+              <template v-if="column.key === 'team'">
+                <b class="ml-2!">{{ row.teamName }}</b>
+              </template>
+              <span v-else-if="column.format === 'status'" class="status-pill" :class="String(raw(row, column.key) ?? '').replaceAll(' ', '-')">
+                {{ display(raw(row, column.key), column.format) }}
+              </span>
+              <template v-else>{{ formatColumn(raw(row, column.key), column) }}</template>
+            </td>
+          </tr>
+          <tr v-if="rows.length && config.baseline" class="baseline-row">
+            <td class="cell-rank">참고</td>
+            <td v-for="column in config.columns" :key="column.key" :class="[`cell-${column.format}`, { 'team-cell': column.key === 'team', 'cell-official': column.key === 'formula' }]">
+              <template v-if="column.key === 'team'">
+                <b>기준 정책</b>
+              </template>
+              <template v-else>{{ display(config.baseline[column.key] ?? null, column.format) }}</template>
+            </td>
+          </tr>
+          <tr v-if="rows.length === 0">
+            <td :colspan="config.columns.length + 1">아직 등록된 순위가 없습니다.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <div class="table-note">
       <span>i</span>

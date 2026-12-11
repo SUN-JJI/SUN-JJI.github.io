@@ -1,5 +1,6 @@
 import { read, SSF, utils } from 'xlsx'
 import { attemptLayout } from './attemptLayout'
+import { resultColumnKey, resultSheetLayouts } from './resultsWorkbookLayout'
 import type { 
   AttemptResult, LeaderboardResult, MetricValue, 
   ResultsSnapshot, StaticScenario, Team 
@@ -20,7 +21,7 @@ const reproductionStates = [
   '확인', '확인 중', '확인 못 함', '재현 안 됨',
   '학습 완료 성능 미재현', '미실시', '실행 실패',
 ]
-const measurementStates = ['확인 중', '정상', '실패', '확인 못 함', '다시 잼', '보류', '정상(다시돎)', '정상 (다시 돎)']
+const measurementStates = ['확인', '확인 중', '확인 못 함', '다시 잼', '보류', '재현 안 됨']
 const legacyMetricHeaders = [
   ['과제 점수', 'taskScore'], ['제출 시각 (초)', 'submitTime'], ['찾은 시각 (초)', 'foundTime'],
   ['시간 점수', 'timeScore'], ['탐사율 (%)', 'exploration'], ['일치율 (%)', 'consistency'],
@@ -73,7 +74,7 @@ export interface WorkbookIssue {
 
 type WorkbookImport = { issues: WorkbookIssue[]; warnings?: WorkbookIssue[]; snapshot: ResultsSnapshot | null }
 type SheetCell = { v?: unknown; t?: string; z?: string; f?: string }
-type Row = { line: number; cells: Map<string, SheetCell> }
+type Row = { line: number; cells: Map<string, SheetCell>; sheet?: string; taskName?: string; headers?: Map<string, string> }
 
 
 function inputRows(
@@ -82,6 +83,7 @@ function inputRows(
   sheetName: string, 
   headers: readonly string[], 
   issues: WorkbookIssue[],
+  taskName?: string,
 ): Row[] {
   const sheet = workbook.Sheets[sheetName]
 
@@ -94,7 +96,8 @@ function inputRows(
     return []
   }
 
-  const expected = new Map(headers.map(header => [headerKey(header), header]))
+  const labels = new Map(headers.map(header => [taskName ? resultColumnKey(sheetName, header) : header, header]))
+  const expected = new Map([...labels].map(([key, label]) => [headerKey(label), key]))
   if (expected.has(headerKey('제출 시각 (초)'))) {
     expected.set(headerKey('제출 시간 (초)'), expected.get(headerKey('제출 시각 (초)'))!)
   }
@@ -119,7 +122,7 @@ function inputRows(
         issues.push({ 
           sheet: sheetName, 
           row: headerRow, 
-          column: header, 
+          column: labels.get(header), 
           message: '열 제목이 중복되었습니다.' 
         })
       }
@@ -130,12 +133,13 @@ function inputRows(
   }
 
   // 필수 헤더 누락 검사
-  if (seenHeaders.size !== headers.length) {
-    for (const header of headers.filter(header => !seenHeaders.has(header))) {
+  const requiredHeaders = [...labels.keys()]
+  if (requiredHeaders.some(header => !seenHeaders.has(header))) {
+    for (const header of requiredHeaders.filter(header => !seenHeaders.has(header))) {
       issues.push({ 
         sheet: sheetName, 
         row: headerRow, 
-        column: header, 
+        column: labels.get(header), 
         message: '필수 열을 찾을 수 없습니다.' 
       })
     }
@@ -154,7 +158,7 @@ function inputRows(
       continue
     const line = r + 1
     if (!rows.has(line)) 
-      rows.set(line, { line, cells: new Map() })
+      rows.set(line, { line, cells: new Map(), sheet: sheetName, taskName, headers: taskName ? labels : undefined })
     rows.get(line)!.cells.set(column, cell)
   }
 
@@ -178,7 +182,7 @@ function hasValue(cell: SheetCell) {
 
 function rowFields(row: Row, sheet: string, issues: WorkbookIssue[]) {
   const issue = (column: string, message: string) => 
-    issues.push({ sheet, row: row.line, column, message })
+    issues.push({ sheet, row: row.line, column: row.headers?.get(column) ?? column, message })
 
   // 수식 에러(cell.t === 'e') 혹은 수식은 있지만 계산된 캐시 값(cell.v)이 없는 경우 에러 발생
   function value(column: string, missingMessage?: string) {
@@ -283,18 +287,27 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
   // cellNF: CellNumberFormat, 셀에 적용된 숫자 형식 가져오기
   // XLSX.read() ArrayBuffer를 읽어 워크북 객체를 반환
   const workbook = read(bytes, { type: 'array', cellNF: true })
-  const v2 = Object.entries(workbook.Sheets['응시상세'] ?? {}).some(([address, cell]) =>
+  const split = workbook.SheetNames.some(name => /^(리더|상세)_/.test(name))
+  const v2 = split || Object.entries(workbook.Sheets['응시상세'] ?? {}).some(([address, cell]) =>
     /^[A-Z]+7$/.test(address) && typeof cell.v === 'string' && headerKey(cell.v) === headerKey(secondsHeader),
   )
   const boardMetrics = v2 ? metricHeaders : legacyMetricHeaders
   const teamRows = inputRows(workbook, '팀목록', [teamHeader], issues)
-  const boardRows = inputRows(workbook, '리더보드', [
+  const boardHeaders = [
     teamHeader, taskHeader, scoreHeader, submittedHeader, gradedHeader, countHeader, fireScoreHeader,
     ...(v2 ? [secondsHeader] : []), ...boardMetrics.map(([header]) => header),
-  ], issues)
-  const attemptRows = inputRows(workbook, '응시상세', v2 ? attemptHeaders : legacyAttemptHeaders, issues)
-  if (issues.length) 
-    return { issues, snapshot: null }
+  ]
+  function splitRows(prefix: string) {
+    return Object.entries(resultSheetLayouts)
+      .filter(([name]) => name.startsWith(prefix))
+      .flatMap(([name, layout]) => inputRows(workbook, name, layout.headers, issues, layout.task))
+  }
+  const boardRows = split
+    ? splitRows('리더_')
+    : inputRows(workbook, '리더보드', boardHeaders, issues)
+  const attemptRows = split
+    ? splitRows('상세_')
+    : inputRows(workbook, '응시상세', v2 ? attemptHeaders : legacyAttemptHeaders, issues)
 
   // 팀목록 시트에서 팀명 가져오기
   const teamsByName = new Map<string, Team>()
@@ -330,9 +343,9 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
     .map(task => [headerKey(`${scenario.name} / ${task.name}`), { scenario, task }] as const)
   ))
     
-  function references(fields: ReturnType<typeof rowFields>) {
+  function references(fields: ReturnType<typeof rowFields>, row: Row) {
     const name = fields.label(teamHeader, true)
-    const taskName = fields.label(taskHeader, true)
+    const taskName = row.taskName ?? fields.label(taskHeader, true)
     const team = name && teamsByName.get(teamKey(name))
     const task = taskName && activeTasks.get(headerKey(taskName))
     if (name && !team) 
@@ -349,8 +362,8 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
   const date1904 = workbook.Workbook?.WBProps?.date1904 === true
   for (const row of boardRows) {
     const rowIssueStart = issues.length
-    const fields = rowFields(row, '리더보드', issues)
-    const { team, task: taskRef } = references(fields)
+    const fields = rowFields(row, row.sheet ?? '리더보드', issues)
+    const { team, task: taskRef } = references(fields, row)
     if (!taskRef) continue
 
     // 점수, 날짜 파싱
@@ -362,8 +375,9 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
     const dates: { submittedAt?: string; gradedAt?: string } = {}
 
     // fire 태스크가 아닌 경우에만 제출일시, 채점일시를 파싱
-    if (!fire) {
+    if (split || !fire) {
       for (const [header, key] of [[submittedHeader, 'submittedAt'], [gradedHeader, 'gradedAt']] as const) {
+        if (split && key === 'submittedAt') continue
         if (v2 && key === 'submittedAt' && ['task-05', 'task-06', 'task-07'].includes(task.id)) continue
         applicable.add(header)
         const input = fields.value(header, v2 ? '날짜와 시간을 입력하세요.' : undefined)
@@ -381,14 +395,14 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
     const columns = new Map(task.leaderboard.columns.map(column => [column.key, column]))
     const metrics: Record<string, MetricValue> = {}
     const countKey = columns.has('found') ? 'found' : columns.has('runs') ? 'runs' : undefined
-    if (countKey) {
+    if (countKey && (!row.headers || row.headers.has(countHeader))) {
       applicable.add(countHeader)
       const count = fields.fraction(countHeader, v2)
       if (count !== undefined) metrics[countKey] = count
     }
     if (v2) {
       const timeKey = columns.has('foundTime') ? 'foundTime' : columns.has('submitTime') ? 'submitTime' : undefined
-      if (timeKey) {
+      if (timeKey && (!row.headers || row.headers.has(secondsHeader))) {
         applicable.add(secondsHeader)
         const time = fields.number(secondsHeader, { required: true, min: 0 })
         if (time !== null) metrics[timeKey] = time
@@ -397,6 +411,7 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
 
     // metricHeaders 순서대로 메트릭 값 파싱
     for (const [header, sourceKey] of boardMetrics) {
+      if (row.headers && !row.headers.has(header)) continue
       const key = sourceKey === 'modelSize' ? 'communicationBytes' : sourceKey
       const column = columns.get(key)
       if (!column || (header === '일관성' && !fire) || (header === '일치율 (%)' && fire)) 
@@ -442,8 +457,8 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
   const attemptKeys = new Map<string, string>()
   for (const row of attemptRows) {
     const rowIssueStart = issues.length
-    const fields = rowFields(row, '응시상세', issues)
-    const { team, task: taskRef } = references(fields)
+    const fields = rowFields(row, row.sheet ?? '응시상세', issues)
+    const { team, task: taskRef } = references(fields, row)
     if (!taskRef) continue
     const { id: taskId } = taskRef.task
     const { video, orders, fireSearch, hasResult, hasMapRates } = attemptLayout(taskId, !v2)
@@ -481,6 +496,7 @@ export function importResultsWorkbook(bytes: ArrayBuffer, scenarios: StaticScena
         ]
       for (const [header, key, kind] of detailMetricHeaders) {
         if (!keys.includes(key)) continue
+        if (row.headers && !row.headers.has(header)) continue
         applicable.add(header)
         const value = kind === 'text' ? fields.label(header, true)
           : kind === 'fraction' ? fields.fraction(header, true)

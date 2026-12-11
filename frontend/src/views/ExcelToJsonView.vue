@@ -135,8 +135,8 @@ function downloadResults() {
     <header class="page-heading">
       <div>
         <span class="eyebrow">UPLOAD</span>
-        <h1><strong>엑셀 업로드</strong></h1>
-        <p class="font-medium">운영 엑셀을 검증하고 배포에 사용할 JSON을 다운로드하세요.</p>
+        <h1><strong>결과 업로드</strong></h1>
+        <p class="font-medium">엑셀을 다운받아 결과를 입력하세요.</p>
       </div>
     </header>
 

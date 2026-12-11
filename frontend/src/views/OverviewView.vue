@@ -3,7 +3,17 @@ import { useChallengeStore } from '../stores/challenge'
 import AppIcon from '../components/ui/AppIcon.vue'
 import ScenarioIcon from '../components/ui/ScenarioIcon.vue'
 import MetricCard from '../components/overview/MetricCard.vue'
+import scenario01Image from '../assets/01.png'
+import scenario02Image from '../assets/02.png'
+import scenario03Image from '../assets/03.png'
+
 const store = useChallengeStore()
+
+const scenarioImages: Record<string, string> = {
+  'scenario-01': scenario01Image,
+  'scenario-02': scenario02Image,
+  'scenario-03': scenario03Image,
+}
 </script>
 <template>
   <div class="page-stack flex flex-col gap-6">
@@ -12,6 +22,13 @@ const store = useChallengeStore()
         <span class="eyebrow">PUBLIC HACKATHON</span>
         <h1><strong>Challenge Overview</strong></h1>
         <p class="font-medium">2026 로봇 해커톤 리더보드입니다.</p>
+      </div>
+      <div class="event-card">
+        <span class="live-dot"></span>
+        <div>
+          <b>대회 운영 중</b>
+          <small>2026.12.24 ~ 2026.12.25</small>
+        </div>
       </div>
     </section>
     <p v-if="store.loading" class="panel">데이터를 불러오는 중입니다…</p>
@@ -46,14 +63,19 @@ const store = useChallengeStore()
       </div>
       <div v-if="store.scenarios.length" class="scenario-grid grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <article v-for="(scenario, index) in store.scenarios" :key="scenario.id" class="scenario-card" :class="scenario.tone">
-          <div class="scenario-number">
-            {{ String(index + 1).padStart(2, '0') }}
-          </div>
-          <span class="scenario-icon">
-            <ScenarioIcon :scenario-id="scenario.id" :size="24" />
-          </span>
-          <h3><strong>{{ scenario.name }}</strong></h3>
-          <p class="font-medium">{{ scenario.description }}</p>
+          <header
+            class="scenario-card-header"
+            :style="scenarioImages[scenario.id] ? { '--scenario-image': `url(${scenarioImages[scenario.id]})` } : undefined"
+          >
+            <div class="scenario-number">
+              {{ String(index + 1).padStart(2, '0') }}
+            </div>
+            <span class="scenario-icon">
+              <ScenarioIcon :scenario-id="scenario.id" :size="24" />
+            </span>
+            <h3><strong>{{ scenario.name }}</strong></h3>
+            <p class="font-medium">{{ scenario.description }}</p>
+          </header>
           <div class="task-list">
             <RouterLink v-for="task in scenario.tasks" :key="task.id" 
               :to="task.status === 'active' ? `/leaderboard/${scenario.id}/${task.id}` : ''" 

@@ -281,7 +281,10 @@ h3 {
   transform: none;
 }
 .hero-panel {
-  background: linear-gradient(110deg, #f4f8ff 0, #fff 58%);
+  /* background: linear-gradient(110deg, #f4f8ff 0, #fff 58%); */
+  background-image: url('../assets/overview.png');
+  background-size: cover;
+  background-position: center;
   border: 1px solid #dfe7f6;
   border-radius: 18px;
   padding: 34px 36px;
@@ -409,21 +412,6 @@ h3 {
   position: relative;
   overflow: hidden;
 }
-.scenario-card:before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--blue);
-}
-.scenario-card.orange:before {
-  background: var(--orange);
-}
-.scenario-card.violet:before {
-  background: var(--violet);
-}
 .scenario-number {
   position: absolute;
   right: 18px;
@@ -459,16 +447,43 @@ h3 {
   font-size: 19px;
   margin: 18px 0 7px;
 }
-.scenario-card > p {
+.scenario-card-header > p {
   font-size: 12px;
   line-height: 1.6;
-  color: var(--muted);
+  color: #f1f5f9;
   min-height: 38px;
+}
+.scenario-card-header {
+  --scenario-overlay: 15 54 129;
+  margin: -24px -24px 0;
+  padding: 24px 24px 18px;
+  color: #fff;
+  background-color: rgb(var(--scenario-overlay));
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgb(var(--scenario-overlay) / 56%),
+      rgb(var(--scenario-overlay) / 42%) 35%,
+      rgb(var(--scenario-overlay) / 10%)
+    ),
+    var(--scenario-image, none);
+  background-position: center;
+  background-size: cover;
+}
+.scenario-card.orange .scenario-card-header {
+  --scenario-overlay: 133 55 15;
+}
+.scenario-card.violet .scenario-card-header {
+  --scenario-overlay: 75 41 134;
 }
 .task-list {
   border-top: 1px solid var(--line);
   margin-top: 17px;
   padding-top: 8px;
+}
+.scenario-card-header + .task-list {
+  margin-top: 12px;
+  border-top: 0;
 }
 .task-list :is(a, .download-task-link) {
   display: flex;

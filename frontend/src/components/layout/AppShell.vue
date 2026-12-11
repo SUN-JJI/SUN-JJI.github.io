@@ -4,10 +4,10 @@
   const nav = [
     { to: '/overview', label: 'Overview', icon: 'grid' },
     { to: '/leaderboard', label: 'Leaderboard', icon: 'trophy' },
-    { to: '/attempts', label: '응시 상세', icon: 'file' },
+    { to: '/attempts', label: 'Attempts', icon: 'file' },
     { to: '/data', label: 'Data', icon: 'database' },
     { to: '/submit', label: 'Submit', icon: 'upload' },
-    // { to: '/upload', label: '엑셀 업로드', icon: 'upload' },
+    // { to: '/upload', label: '결과 업로드', icon: 'upload' },
   ] as const
 </script>
 
